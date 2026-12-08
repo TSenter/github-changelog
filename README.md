@@ -50,6 +50,28 @@ npx github-changelog --from=v1.0.0 --to=v2.0.0
 
 If you have a packages folder and your projects in subfolders of that folder `github-changelog` will detect it and include the package names in the changelog for the relevant changes.
 
+To generate a changelog for only one package, use its discovered package name:
+
+```bash
+npx github-changelog --package=@my-org/my-package --from=v1.0.0 --to=v2.0.0
+```
+
+The API supports the same selection through `createMarkdown`:
+
+```js
+await changelog.createMarkdown({
+  packageName: '@my-org/my-package',
+  tagFrom: 'v1.0.0',
+  tagTo: 'v2.0.0',
+});
+```
+
+Only pull requests touching that package and their contributors are included,
+including pull requests that also change other packages. Single-package output
+omits package headings. The tag range defaults remain unchanged; releases with
+no matching changes are omitted, and no matching changes produces an empty string.
+Omit `packageName` (or `--package`) to keep the default all-package changelog.
+
 ### GitHub Token
 
 Since `github-changelog` interacts with the GitHub API you may run into rate

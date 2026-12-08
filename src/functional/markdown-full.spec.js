@@ -448,6 +448,95 @@ describe('createMarkdown', () => {
     });
   });
 
+  describe('single package', () => {
+    beforeEach(() => {
+      git.changedPaths.mockImplementation(sha =>
+        sha === 'a0000013' ? ['README.md'] : listOfPackagesForEachCommit[sha],
+      );
+      git.lastTag.mockImplementation(() => 'v8.0.0');
+      git.listCommits.mockImplementation(() => listOfCommits);
+      fetch.__setMockResponses({ ...usersCache, ...issuesCache });
+    });
+
+    it('keeps release boundaries and only includes matching PRs and contributors', async () => {
+      const changelog = new Changelog();
+      const markdown = await changelog.createMarkdown({
+        packageName: 'return-of-the-jedi',
+        tagFrom: 'v4.0.0',
+        tagTo: 'HEAD',
+      });
+
+      expect(git.listCommits).toHaveBeenCalledWith('v4.0.0', 'HEAD');
+      expect(git.lastTag).not.toHaveBeenCalled();
+      expect(markdown).toContain('## Unreleased (2099-01-01)');
+      expect(markdown).toContain('## v6.0.0 (1983-05-25)');
+      expect(markdown.match(/^## /gm)).toHaveLength(2);
+      expect(markdown).toContain('[#4]');
+      expect(markdown).toContain('[#5]');
+      expect(markdown).toContain('[#6]');
+      expect(markdown).not.toContain('[#1]');
+      expect(markdown).not.toContain('[#2]');
+      expect(markdown).not.toContain('[#3]');
+      expect(markdown).not.toContain('[#7]');
+      expect(markdown).toContain('#### Committers: 3');
+      expect(markdown).toContain('Darth Vader');
+      expect(markdown).toContain('Princess Leia Organa');
+      expect(markdown).toContain('Chwebacca');
+      expect(markdown).not.toContain('Luke Skywalker');
+      expect(markdown).not.toContain('Governor Tarkin');
+      expect(markdown).not.toContain('Han Solo');
+      expect(markdown).not.toContain('`return-of-the-jedi`');
+    });
+
+    it('includes PRs shared with other packages without package grouping', async () => {
+      const changelog = new Changelog();
+      const markdown = await changelog.createMarkdown({ packageName: 'rogue-one' });
+
+      expect(git.listCommits).toHaveBeenCalledWith('v8.0.0', 'HEAD');
+      expect(markdown).toContain('* [#7]');
+      expect(markdown).toContain('#### Committers: 1');
+      expect(markdown).toContain('Han Solo');
+      expect(markdown).not.toContain('[#4]');
+      expect(markdown).not.toContain('`rogue-one`');
+      expect(markdown).not.toContain('`the-force-awakens`');
+
+      const allPackages = await changelog.createMarkdown();
+      expect(allPackages).toContain('`the-force-awakens`, `rogue-one`');
+      expect(allPackages).toContain('[#4]');
+    });
+
+    it('uses discovered scoped package names and custom paths', async () => {
+      git.changedPaths.mockImplementation(sha => (sha === 'a0000014' ? ['custom/mission.js', 'README.md'] : []));
+      const changelog = new Changelog({
+        rootPath: '/repo',
+        packages: [{ name: '@movies/rogue-one', path: '/repo/custom' }],
+      });
+
+      const markdown = await changelog.createMarkdown({ packageName: '@movies/rogue-one' });
+
+      expect(markdown).toContain('[#7]');
+      expect(markdown).toContain('#### Committers: 1');
+      expect(markdown).not.toContain('[#4]');
+    });
+
+    it('supports collapsing releases for a single package', async () => {
+      const changelog = new Changelog({ ignoreReleases: true });
+      const markdown = await changelog.createMarkdown({ packageName: 'return-of-the-jedi' });
+
+      expect(markdown.match(/^## /gm)).toHaveLength(1);
+      expect(markdown).toContain('## Unreleased');
+      expect(markdown).toContain('[#4]');
+      expect(markdown).toContain('#### Committers: 4');
+      expect(markdown).not.toContain('[#7]');
+    });
+
+    it('returns empty output when no commits match the package', async () => {
+      const changelog = new Changelog();
+
+      expect(await changelog.createMarkdown({ packageName: 'no-changes' })).toBe('');
+    });
+  });
+
   describe('authentication', () => {
     describe('when github token is not valid', () => {
       const badCredentials = {

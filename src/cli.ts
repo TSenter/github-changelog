@@ -20,6 +20,10 @@ export async function run() {
         type: 'string',
         desc: 'A git tag or commit hash that determines the upper bound of the range of commits',
       },
+      package: {
+        type: 'string',
+        desc: 'Generate a changelog only for the named package',
+      },
       'tag-from': {
         hidden: true,
         type: 'string',
@@ -65,6 +69,7 @@ export async function run() {
   const options = {
     tagFrom: argv['from'] || argv['tag-from'],
     tagTo: argv['to'] || argv['tag-to'],
+    packageName: argv.package,
   };
 
   try {

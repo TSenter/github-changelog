@@ -22,15 +22,15 @@ export default class MarkdownRenderer {
     this.options = options;
   }
 
-  public renderMarkdown(releases: Release[]) {
+  public renderMarkdown(releases: Release[], { groupByPackage = true } = {}) {
     const output = releases
-      .map(release => this.renderRelease(release))
+      .map(release => this.renderRelease(release, { groupByPackage }))
       .filter(Boolean)
       .join('\n\n\n');
     return output ? `\n${output}` : '';
   }
 
-  public renderRelease(release: Release): string | undefined {
+  public renderRelease(release: Release, { groupByPackage = true } = {}): string | undefined {
     // Group commits in release by category
     const categories = this.groupByCategory(release.commits);
     const categoriesWithCommits = categories.filter(category => category.commits.length > 0);
@@ -45,7 +45,7 @@ export default class MarkdownRenderer {
     for (const category of categoriesWithCommits) {
       markdown += `\n\n#### ${category.name}\n`;
 
-      if (this.hasPackages(category.commits)) {
+      if (groupByPackage && this.hasPackages(category.commits)) {
         markdown += this.renderContributionsByPackage(category.commits);
       } else {
         markdown += this.renderContributionList(category.commits);

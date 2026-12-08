@@ -14,6 +14,7 @@ const UNRELEASED_TAG = '___unreleased___';
 interface Options {
   tagFrom?: string;
   tagTo?: string;
+  packageName?: string;
 }
 
 export default class Changelog {
@@ -35,9 +36,9 @@ export default class Changelog {
     const from = options.tagFrom || (await Git.lastTag());
     const to = options.tagTo || 'HEAD';
 
-    const releases = await this.listReleases(from, to);
+    const releases = await this.listReleases(from, to, options.packageName);
 
-    return this.renderer.renderMarkdown(releases);
+    return this.renderer.renderMarkdown(releases, { groupByPackage: options.packageName === undefined });
   }
 
   private async getCommitInfos(from: string, to: string): Promise<CommitInfo[]> {
@@ -61,12 +62,22 @@ export default class Changelog {
     return commitInfos;
   }
 
-  private async listReleases(from: string, to: string): Promise<Release[]> {
+  private async listReleases(from: string, to: string, packageName?: string): Promise<Release[]> {
     // Get all info about commits in a certain tags range
     const commits = await this.getCommitInfos(from, to);
 
     // Step 6: Group commits by release (local)
-    const releases = this.groupByRelease(commits);
+    let releases = this.groupByRelease(commits);
+
+    if (packageName !== undefined) {
+      // Filter after grouping so tag-only commits still establish release boundaries.
+      releases = releases
+        .map(release => ({
+          ...release,
+          commits: release.commits.filter(commit => commit.packages?.includes(packageName)),
+        }))
+        .filter(release => release.commits.length > 0);
+    }
 
     // Step 7: Compile list of committers in release (local + remote)
     await this.fillInContributors(releases);
